@@ -1,6 +1,6 @@
 name: '✨ AI Scheduled Issue Triage'
 
-# Hourly sweep that hands untriaged open issues to
+# Manual sweep that hands untriaged open issues to
 # `_ai-issue-triage-core.yml` — a safety net for anything the on-open
 # automated-triage workflow missed (an issue opened during CI downtime, a
 # failed run, a label stripped later).
@@ -9,20 +9,11 @@ name: '✨ AI Scheduled Issue Triage'
 # workflow only decides WHICH issues to triage.
 
 on:
-  schedule:
-    # Every 4 hours. This is a safety net behind the on-open automated
-    # triage, not the primary path, and since the sweep now converges (see
-    # the TRIAGED_LABEL marker below) a steady state finds nothing to do.
-    # Hourly bought no extra responsiveness for 6x the run records.
-    - cron: '0 */4 * * *'
   workflow_dispatch:
 
 concurrency:
   group: '${{ github.workflow }}'
-  # Deliberately false. This is a periodic sweep, not a per-issue reaction:
-  # a newer tick does not obsolete an older one. With `true`, an overrunning
-  # sweep (or a manual dispatch landing near the hour) was killed by the next
-  # cron tick, potentially after labelling only part of its batch.
+  # Let an in-progress sweep finish labelling its batch.
   cancel-in-progress: false
 
 defaults:

@@ -27,17 +27,8 @@ name: 📦 Recipe Images
 # per-consumer IAM grants. These images contain only Apache-2.0 recipe code
 # already published in this repository — no secrets, no customer data.
 #
-# Three triggers, two different questions
-# ---------------------------------------
-# `push` asks "did this change break its own image?" and rebuilds only the
-# recipes the push touched. `schedule` asks a question no push can. Every one
-# of these Dockerfiles resolves its dependencies at build time, and they do
-# not even agree on a base: python:3.11-slim, python:3.12-slim,
-# python:3.13-slim and ghcr.io/astral-sh/uv:python3.11-bookworm-slim are all
-# in use today. An image that built cleanly last month can pick up a patched
-# base layer, or fail outright against a yanked release, without a single
-# commit landing. Weekly is frequent enough to surface that while it is still
-# someone's working memory, and cheap because the matrix is small.
+# Pushes rebuild the recipes they touch. A manual run can rebuild all
+# recipes or target a single recipe.
 #
 # Images are never deleted here. Tag hygiene and retention belong to a
 # registry policy, not to the job that writes them.
@@ -56,11 +47,6 @@ on:
       - "plugins/**"
       - ".github/workflows/recipe-images.yml"
       - ".github/scripts/recipe_images_matrix.py"
-  schedule:
-    # Weekly, Tuesday 04:23 UTC. Off the hour and off Monday: scheduled runs
-    # are best-effort and GitHub sheds them under scheduler load, and the
-    # contended slots are the top of the hour and the start of the week.
-    - cron: "23 4 * * 2"
   workflow_dispatch:
     inputs:
       recipe:
@@ -127,8 +113,7 @@ jobs:
       - name: Discover recipes with a root Dockerfile
         id: build
         env:
-          # A scheduled run rebuilds everything by design; only a push scopes
-          # itself to what it touched.
+          # A push scopes the build to the recipes it touched.
           CHANGED_FROM: ${{ github.event_name == 'push' && github.event.before || '' }}
           RECIPE: ${{ inputs.recipe }}
         run: |
@@ -238,9 +223,7 @@ jobs:
           vuln-type: os,library
           severity: CRITICAL,HIGH
 
-      # Without this the scan reaches only the raw log of a scheduled run,
-      # which nobody opens. `exit-code: 0` means the table IS the whole output
-      # of the step, so it has to land somewhere a person will actually see.
+      # Surface the scan table in the run summary as well as the step log.
       - name: Publish Trivy findings to the run summary
         if: ${{ !inputs.dry_run }}
         env:
